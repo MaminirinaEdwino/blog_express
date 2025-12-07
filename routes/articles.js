@@ -1,6 +1,7 @@
 // routes/articles.js
 const express = require('express');
 const router = express.Router();
+const imageAnnexeRouter = express.Router();
 const db = require('../db');
 const multer = require('multer');
 const path = require('path');
@@ -31,7 +32,7 @@ const uploadMultiple = multer({
 }).array('supplementary_images', 5);
 
 
-router.post('/:id/images', authenticateToken, (req, res) => {
+imageAnnexeRouter.post('/', authenticateToken, (req, res) => {
     const articleId = req.params.id;
     const author_id = req.user.id;
 
@@ -43,7 +44,7 @@ router.post('/:id/images', authenticateToken, (req, res) => {
         try {
             // 1. Vérifier si l'article existe et si l'utilisateur est l'auteur (ou admin)
             const articleCheck = await db.query(
-                'SELECT author_id FROM articles WHERE id = $1', [articleId]
+                'SELECT author_id FROM article WHERE id = $1', [articleId]
             );
             if (articleCheck.rows.length === 0) {
                 return res.status(404).send("Article non trouvé.");
@@ -57,7 +58,7 @@ router.post('/:id/images', authenticateToken, (req, res) => {
 
             // 2. Insertion multiple des chemins dans la DB
             await db.query(
-                `INSERT INTO article_images (article_id, image_path) VALUES ${values}`
+                `INSERT INTO article_images (article_id, image) VALUES ${values}`
             );
 
             res.status(201).json({ 
@@ -75,7 +76,7 @@ router.post('/:id/images', authenticateToken, (req, res) => {
 });
 
 // GET /api/articles/:id/images : Récupérer toutes les images annexes d'un article
-router.get('/:id/images', async (req, res) => {
+imageAnnexeRouter.get('/article/:id', async (req, res) => {
     try {
         const result = await db.query(
             'SELECT id, image_path, date_uploaded FROM article_images WHERE article_id = $1 ORDER BY date_uploaded',
@@ -89,7 +90,7 @@ router.get('/:id/images', async (req, res) => {
 });
 
 // DELETE /api/articles/images/:image_id : Supprimer une image annexe spécifique
-router.delete('/images/:image_id', authenticateToken, async (req, res) => {
+imageAnnexeRouter.delete('/:image_id', authenticateToken, async (req, res) => {
     const imageId = req.params.image_id;
     const userId = req.user.id;
     const userRole = req.user.role;
@@ -99,7 +100,7 @@ router.delete('/images/:image_id', authenticateToken, async (req, res) => {
         const result = await db.query(
             `SELECT ai.image_path, a.author_id 
              FROM article_images ai 
-             JOIN articles a ON ai.article_id = a.id 
+             JOIN article a ON ai.article_id = a.id 
              WHERE ai.id = $1`, [imageId]
         );
         const imageInfo = result.rows[0];
@@ -156,7 +157,7 @@ router.post('/', authenticateToken, (req, res) => {
 
         try {
             const result = await db.query(
-                `INSERT INTO articles (category, title, excerpt, image_path, author_id, star) 
+                `INSERT INTO article (category, title, excerpt, image_path, author_id, star) 
                  VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
                 [category, title, excerpt, image_path, author_id, star || 0]
             );
@@ -176,7 +177,7 @@ router.get('/', async (req, res) => {
     try {
         const result = await db.query(
             `SELECT a.*, u.username as author_username 
-             FROM articles a 
+             FROM article a 
              JOIN users u ON a.author_id = u.id 
              ORDER BY a.date DESC`
         );
@@ -192,7 +193,7 @@ router.get('/:id', async (req, res) => {
     try {
         const result = await db.query(
             `SELECT a.*, u.username as author_username 
-             FROM articles a 
+             FROM article a 
              JOIN users u ON a.author_id = u.id 
              WHERE a.id = $1`, [req.params.id]
         );
@@ -214,7 +215,7 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 
     try {
         // 1. Récupérer l'article pour vérifier l'auteur et le chemin de l'image
-        const articleResult = await db.query('SELECT author_id, image_path FROM articles WHERE id = $1', [articleId]);
+        const articleResult = await db.query('SELECT author_id, image_path FROM article WHERE id = $1', [articleId]);
         const article = articleResult.rows[0];
 
         if (!article) return res.status(404).send("Article non trouvé.");
@@ -225,7 +226,7 @@ router.delete('/:id', authenticateToken, async (req, res) => {
         }
 
         // 3. Suppression dans la DB
-        await db.query('DELETE FROM articles WHERE id = $1', [articleId]);
+        await db.query('DELETE FROM article WHERE id = $1', [articleId]);
 
         // 4. Suppression du fichier physique (optionnel mais propre)
         if (article.image_path) {
@@ -243,4 +244,4 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 });
 
 
-module.exports = router;
+module.exports = {router, imageAnnexeRouter};

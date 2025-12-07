@@ -30,14 +30,14 @@ async function initializeDatabase() {
 
         // 2. Création de la table ARTICLES
         await client.query(`
-            CREATE TABLE IF NOT EXISTS articles (
+            CREATE TABLE IF NOT EXISTS article (
                 id SERIAL PRIMARY KEY,
                 category VARCHAR(50) NOT NULL,
                 title VARCHAR(255) NOT NULL,
                 excerpt TEXT,
-                image_path VARCHAR(255), -- Chemin vers le fichier uploadé
+                image VARCHAR(255), -- Chemin vers le fichier uploadé
                 author_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-                date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                datePublication TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
                 star INTEGER DEFAULT 0
             );
         `);

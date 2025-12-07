@@ -7,7 +7,7 @@ require('dotenv').config();
 
 // Importer les routes
 const { router: authRouter } = require('./routes/auth');
-const articlesRouter = require('./routes/articles');
+const {articlesRouter, imageAnnexeRouter} = require('./routes/articles');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -36,9 +36,9 @@ app.use('/uploads', express.static(uploadDir));
 
 
 // --- Routes ---
-app.use('/api/auth', authRouter);
-app.use('/api/articles', articlesRouter);
-
+app.use('/', authRouter);
+app.use('/article', articlesRouter);
+app.use('/image/annexe', imageAnnexeRouter)
 
 // --- Démarrage du Serveur ---
 async function startServer() {
