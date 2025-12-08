@@ -176,11 +176,7 @@ router.post('/', authenticateToken, (req, res) => {
 router.get('/', async (req, res) => {
     try {
         const result = await db.query(
-            `SELECT a.*, u.username as author_username 
-             FROM article a 
-             JOIN users u ON a.author_id = u.id 
-             ORDER BY a.date DESC`
-        );
+            "SELECT * FROM article");
         res.json(result.rows);
     } catch (err) {
         console.error(err);

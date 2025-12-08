@@ -45,7 +45,7 @@ async function initializeDatabase() {
         await client.query(`
             CREATE TABLE IF NOT EXISTS article_images (
                 id SERIAL PRIMARY KEY,
-                article_id INTEGER REFERENCES articles(id) ON DELETE CASCADE,
+                article_id INTEGER REFERENCES article(id) ON DELETE CASCADE,
                 image_path VARCHAR(255) NOT NULL, -- Chemin vers le fichier
                 date_uploaded TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
             );
