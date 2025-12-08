@@ -116,11 +116,12 @@ imageAnnexeRouter.delete('/:image_id', authenticateToken, async (req, res) => {
         await db.query('DELETE FROM article_images WHERE id = $1', [imageId]);
 
         // 4. Suppression du fichier physique
-        if (imageInfo.image_path) {
-             require('fs').unlink(imageInfo.image_path, (err) => {
+        if (imageInfo.image) {
+             require('fs').unlink(imageInfo.image, (err) => {
                 if (err) console.error("Avertissement: Impossible de supprimer le fichier image:", err);
             });
         }
+        
         
         res.status(204).send();
     } catch (err) {
@@ -156,10 +157,12 @@ router.post('/', authenticateToken, (req, res) => {
         }
 
         try {
+           
+
             const result = await db.query(
-                `INSERT INTO article (category, title, excerpt, image_path, author_id, star) 
-                 VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-                [category, title, excerpt, image_path, author_id, star || 0]
+                `INSERT INTO article (category, title, excerpt, image, author_id, star, "datePublication") 
+                 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+                [JSON.stringify(category.split(',')), title, excerpt, image_path, author_id, star || 0, new Date()]
             );
             res.status(201).json(result.rows[0]);
 
@@ -202,36 +205,61 @@ router.get('/:id', async (req, res) => {
         res.status(500).send("Erreur serveur.");
     }
 });
+router.put('/:id', authenticateToken, async(req, res)=>{
+    const article_id = req.params.id;
+    const category = req.category;
+    const title = req.title;
+    const star = req.star;
+    const author_id = req.author_id;
+    const excerpt = req.excerpt
+    try {
+        const articleResult = await db.query("SELECT * FROM article WHERE id = $1",[article_id]);
+        const article = articleResult.rows[0];
+
+        if (!article) return res.status(404).send("Article introuvable")
+        await db.query("UPDATE article SET category = $1, title = $2, star = $3, author_id = $4, excerpt = $5 WHERE id = $6", [category, title, star, author_id, excerpt, article_id])
+
+        res.status(200).send("article updated")
+        
+    } catch (err) {
+        console.error(err)
+        res.status(500).send("Server Error")
+    }
+
+    
+})
 
 // Supprimer un article (DELETE /api/articles/:id)
 router.delete('/:id', authenticateToken, async (req, res) => {
     const articleId = req.params.id;
-    const userId = req.user.id;
-    const userRole = req.user.role;
+    // const userId = req.user.id;
+    // const userRole = req.user.role;
 
     try {
         // 1. Récupérer l'article pour vérifier l'auteur et le chemin de l'image
-        const articleResult = await db.query('SELECT author_id, image_path FROM article WHERE id = $1', [articleId]);
+        const articleResult = await db.query('SELECT * FROM article WHERE id = $1', [articleId]);
         const article = articleResult.rows[0];
 
         if (!article) return res.status(404).send("Article non trouvé.");
 
         // 2. Vérification d'autorisation (Seul l'auteur ou un admin peut supprimer)
-        if (article.author_id !== userId && userRole !== 'admin') {
-            return res.status(403).send("Non autorisé à supprimer cet article.");
-        }
+        // if (article.author_id !== userId && userRole !== 'admin') {
+        //     return res.status(403).send("Non autorisé à supprimer cet article.");
+        // }
 
         // 3. Suppression dans la DB
         await db.query('DELETE FROM article WHERE id = $1', [articleId]);
 
         // 4. Suppression du fichier physique (optionnel mais propre)
-        if (article.image_path) {
-             require('fs').unlink(article.image_path, (err) => {
+        if (article.image) {
+            require('fs').unlink(article.image, (err) => {
                 if (err) console.error("Avertissement: Impossible de supprimer le fichier image:", err);
             });
         }
         
-        res.status(204).send();
+        res.status(200).send({
+            "message": "article deleted"
+        });
 
     } catch (err) {
         console.error(err);

@@ -29,7 +29,7 @@ const authenticateToken = (req, res, next) => {
 // Inscription d'un nouvel utilisateur
 router.post('/register', async (req, res) => {
     const { username, password, email, full_name, role } = req.body;
-    
+
     if (!username || !password || !email) {
         return res.status(400).send("Champs obligatoires manquants.");
     }
@@ -39,11 +39,11 @@ router.post('/register', async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, saltRounds);
 
         const result = await db.query(
-            'INSERT INTO users (username, password, email, full_name, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, username, email, role',
+            'INSERT INTO users (username, hashed_password, email, full_name, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, username, email, role',
             [username, hashedPassword, email, full_name || null, role || 'user']
         );
 
-        res.status(201).json({ 
+        res.status(201).json({
             message: "Utilisateur créé",
             user: result.rows[0]
         });
@@ -70,7 +70,7 @@ router.post('/login', async (req, res) => {
         }
 
         // Comparer le mot de passe haché
-        const isMatch = await bcrypt.compare(password, user.password);
+        const isMatch = await bcrypt.compare(password, user.hashed_password);
 
         if (!isMatch) {
             return res.status(400).send("Nom d'utilisateur ou mot de passe incorrect.");
@@ -90,5 +90,39 @@ router.post('/login', async (req, res) => {
         res.status(500).send("Erreur serveur lors de la connexion.");
     }
 });
+
+router.get('/users', authenticateToken, async (req, res) => {
+    const result = await db.query('SELECT id, username, email, full_name, role FROM users')
+    res.status(200).json(result.rows)
+})
+
+router.get('/users/:id', authenticateToken, async (req, res) => {
+    const user_id = req.params.id
+    const result = await db.query('SELECT id, username, email, full_name, role from users WHERE id = $1', [user_id])
+    const user = result.rows[0]
+    if (!user) return res.status(404).send("user not found")
+    res.status(200).json(user)
+})
+
+router.put('/users/:id', authenticateToken, async (req, res) => {
+    const user_id = req.params.id
+    const { username, full_name, email, role } = req.body
+    const userresult = await db.query("SELECT username, full_name, email, role FROM users WHERE id = $1", [user_id])
+    const user = userresult.rows[0]
+    if (!user) return res.status(404).send("User not found")
+    await db.query("UPDATE users SET username = $1, full_name = $2, email = $3, role = $4 WHERE id = $5", [username, full_name, email, role, user_id])
+    res.status(200).send("User updated")
+})
+
+router.delete('/users/:id', authenticateToken, async (req, res)=>{
+    const user_id = req.params.id
+    const userresult = await db.query("SELECT * FROM users WHERE id = $1", [user_id])
+    const user = userresult.rows[0]
+    if (!user) {
+        return res.status(404).send("User not found")
+    }
+    await db.query("DELETE FROM users where id = $1", [user_id])
+    res.status(200).send("User deleted")
+})
 
 module.exports = { router, authenticateToken };

@@ -21,7 +21,7 @@ async function initializeDatabase() {
             CREATE TABLE IF NOT EXISTS users (
                 id SERIAL PRIMARY KEY,
                 username VARCHAR(50) UNIQUE NOT NULL,
-                password VARCHAR(100) NOT NULL,
+                hashed_password VARCHAR(100) NOT NULL,
                 email VARCHAR(100) UNIQUE NOT NULL,
                 full_name VARCHAR(100),
                 role VARCHAR(20) DEFAULT 'user'
@@ -32,13 +32,17 @@ async function initializeDatabase() {
         await client.query(`
             CREATE TABLE IF NOT EXISTS article (
                 id SERIAL PRIMARY KEY,
-                category VARCHAR(50) NOT NULL,
-                title VARCHAR(255) NOT NULL,
-                excerpt TEXT,
-                image VARCHAR(255), -- Chemin vers le fichier uploadé
-                author_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-                datePublication TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-                star INTEGER DEFAULT 0
+                slug VARCHAR(255) NOT NULL,
+                meta_title VARCHAR(255) NOT NULL,
+                meta_description VARCHAR(255) NOT NULL, 
+                meta_keywords VARCHAR(255) NOT NULL,
+                content_h1 VARCHAR(255),
+                content_body TEXT NOT NULL,
+                main_image_url VARCHAR(255) NOT nuLL, 
+                image_alt_text VARCHAR(255) NOT NULL,
+                publication_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                seo_score INTEGER DEFAULT 0,
+                is_published BOOLEAN
             );
         `);
 
