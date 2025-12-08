@@ -47,7 +47,7 @@ async function initializeDatabase() {
         `);
 
         await client.query(`
-            CREATE TABLE IF NOT EXISTS article_images (
+            CREATE TABLE IF NOT EXISTS image_annexe (
                 id SERIAL PRIMARY KEY,
                 article_id INTEGER REFERENCES article(id) ON DELETE CASCADE,
                 image_path VARCHAR(255) NOT NULL, -- Chemin vers le fichier
