@@ -42,7 +42,7 @@ async function initializeDatabase() {
                 image_alt_text VARCHAR(255) NOT NULL,
                 publication_date TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
                 seo_score INTEGER DEFAULT 0,
-                is_published BOOLEAN
+                is_published BOOLEAN DEFAULT TRUE
             );
         `);
 

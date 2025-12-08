@@ -29,36 +29,36 @@ const upload = multer({
 const uploadMultiple = multer({
     storage: storage,
     limits: { fileSize: 5 * 1024 * 1024 * 5 } // Limite totale pour le tableau
-}).array('supplementary_images', 5);
+}).array('image', 5);
 
 
-imageAnnexeRouter.post('/', authenticateToken, (req, res) => {
+imageAnnexeRouter.post('/:id', authenticateToken, (req, res) => {
     const articleId = req.params.id;
-    const author_id = req.user.id;
 
     uploadMultiple(req, res, async (err) => {
         if (err || !req.files || req.files.length === 0) {
+            console.log(req.files)
             return res.status(400).send("Erreur d'upload ou fichiers manquants. " + (err ? err.message : ''));
         }
 
         try {
             // 1. Vérifier si l'article existe et si l'utilisateur est l'auteur (ou admin)
-            const articleCheck = await db.query(
-                'SELECT author_id FROM article WHERE id = $1', [articleId]
-            );
-            if (articleCheck.rows.length === 0) {
-                return res.status(404).send("Article non trouvé.");
-            }
-            if (articleCheck.rows[0].author_id !== author_id && req.user.role !== 'admin') {
-                return res.status(403).send("Non autorisé à modifier cet article.");
-            }
+            // const articleCheck = await db.query(
+            //     'SELECT author_id FROM article WHERE id = $1', [articleId]
+            // );
+            // if (articleCheck.rows.length === 0) {
+            //     return res.status(404).send("Article non trouvé.");
+            // }
+            // if (articleCheck.rows[0].author_id !== author_id && req.user.role !== 'admin') {
+            //     return res.status(403).send("Non autorisé à modifier cet article.");
+            // }
 
             const paths = req.files.map(file => file.path);
             const values = paths.map(path => `(${articleId}, '${path}')`).join(',');
 
             // 2. Insertion multiple des chemins dans la DB
             await db.query(
-                `INSERT INTO article_images (article_id, image) VALUES ${values}`
+                `INSERT INTO image_annexe (article_id, image_path) VALUES ${values}`
             );
 
             res.status(201).json({ 
@@ -79,7 +79,7 @@ imageAnnexeRouter.post('/', authenticateToken, (req, res) => {
 imageAnnexeRouter.get('/article/:id', async (req, res) => {
     try {
         const result = await db.query(
-            'SELECT id, image_path, date_uploaded FROM article_images WHERE article_id = $1 ORDER BY date_uploaded',
+            'SELECT id, image_path, date_uploaded FROM image_annexe WHERE article_id = $1 ORDER BY date_uploaded',
             [req.params.id]
         );
         res.json(result.rows);
@@ -92,28 +92,27 @@ imageAnnexeRouter.get('/article/:id', async (req, res) => {
 // DELETE /api/articles/images/:image_id : Supprimer une image annexe spécifique
 imageAnnexeRouter.delete('/:image_id', authenticateToken, async (req, res) => {
     const imageId = req.params.image_id;
-    const userId = req.user.id;
-    const userRole = req.user.role;
+    // const userId = req.user.id;
+    // const userRole = req.user.role;
 
     try {
         // 1. Récupérer le chemin de l'image et l'auteur de l'article associé
         const result = await db.query(
-            `SELECT ai.image_path, a.author_id 
-             FROM article_images ai 
-             JOIN article a ON ai.article_id = a.id 
+            `SELECT ai.image_path
+             FROM image_annexe ai  
              WHERE ai.id = $1`, [imageId]
         );
         const imageInfo = result.rows[0];
 
         if (!imageInfo) return res.status(404).send("Image non trouvée.");
 
-        // 2. Vérification d'autorisation
-        if (imageInfo.author_id !== userId && userRole !== 'admin') {
-            return res.status(403).send("Non autorisé à supprimer cette image.");
-        }
+        // // 2. Vérification d'autorisation
+        // if (imageInfo.author_id !== userId && userRole !== 'admin') {
+        //     return res.status(403).send("Non autorisé à supprimer cette image.");
+        // }
 
         // 3. Suppression dans la DB
-        await db.query('DELETE FROM article_images WHERE id = $1', [imageId]);
+        await db.query('DELETE FROM image_annexe WHERE id = $1', [imageId]);
 
         // 4. Suppression du fichier physique
         if (imageInfo.image) {
@@ -146,23 +145,31 @@ router.post('/', authenticateToken, (req, res) => {
             return res.status(500).send("Erreur serveur lors de l'upload.");
         }
 
-        const { category, title, excerpt, star } = req.body;
-        const author_id = req.user.id; // Récupéré du token JWT
-        const image_path = req.file ? req.file.path : null; // Chemin du fichier sauvegardé
+        const { slug, meta_title, meta_description, meta_keywords, content_h1, content_body,  image_alt_text, seo_score } = req.body;
+        // const author_id = req.user.id; 
+        const image_path = req.file ? req.file.path : null; 
 
-        if (!category || !title || !author_id) {
-            // Supprimer le fichier si l'article n'est pas créé
-            if (image_path) require('fs').unlinkSync(image_path); 
-            return res.status(400).send("Champs obligatoires (catégorie, titre) manquants.");
-        }
+        // if (!category || !title || !author_id) {
+        //     // Supprimer le fichier si l'article n'est pas créé
+        //     if (image_path) require('fs').unlinkSync(image_path); 
+        //     return res.status(400).send("Champs obligatoires (catégorie, titre) manquants.");
+        // }
 
         try {
-           
-
             const result = await db.query(
-                `INSERT INTO article (category, title, excerpt, image, author_id, star, "datePublication") 
-                 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-                [JSON.stringify(category.split(',')), title, excerpt, image_path, author_id, star || 0, new Date()]
+                `INSERT INTO article (
+                slug, 
+                meta_title, 
+                meta_description, 
+                meta_keywords, 
+                content_h1, 
+                content_body, 
+                main_image_url, 
+                image_alt_text,
+                publication_date,
+                seo_score) 
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+                [slug, meta_title, meta_description, meta_keywords, content_h1, content_body, image_path, image_alt_text, new Date(), seo_score]
             );
             res.status(201).json(result.rows[0]);
 
@@ -179,8 +186,10 @@ router.post('/', authenticateToken, (req, res) => {
 router.get('/', async (req, res) => {
     try {
         const result = await db.query(
-            "SELECT * FROM article");
+            `SELECT *, ARRAY(SELECT image_path FROM image_annexe WHERE article_id = article.id) as image_annexe FROM article`
+            );
         res.json(result.rows);
+        // "SELECT a.*, img.image_path as image_annexe FROM article a LEFT JOIN image_annexe img ON a.id = img.article_id GROUP BY a.id,a.slug,a.meta_title, image_annexe"
     } catch (err) {
         console.error(err);
         res.status(500).send("Erreur serveur.");
@@ -191,10 +200,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
     try {
         const result = await db.query(
-            `SELECT a.*, u.username as author_username 
-             FROM article a 
-             JOIN users u ON a.author_id = u.id 
-             WHERE a.id = $1`, [req.params.id]
+            `SELECT *, ARRAY(SELECT image_path FROM image_annexe WHERE article_id = article.id) as image_annexe FROM article WHERE id = $1`, [req.params.id]
         );
         if (result.rows.length === 0) {
             return res.status(404).send("Article non trouvé.");
@@ -207,17 +213,13 @@ router.get('/:id', async (req, res) => {
 });
 router.put('/:id', authenticateToken, async(req, res)=>{
     const article_id = req.params.id;
-    const category = req.category;
-    const title = req.title;
-    const star = req.star;
-    const author_id = req.author_id;
-    const excerpt = req.excerpt
+    const {slug, meta_title, meta_description, meta_keywords, content_h1, content_body, seo_score} = req.body
     try {
         const articleResult = await db.query("SELECT * FROM article WHERE id = $1",[article_id]);
         const article = articleResult.rows[0];
 
         if (!article) return res.status(404).send("Article introuvable")
-        await db.query("UPDATE article SET category = $1, title = $2, star = $3, author_id = $4, excerpt = $5 WHERE id = $6", [category, title, star, author_id, excerpt, article_id])
+        await db.query("UPDATE article SET slug = $1, meta_title = $2, meta_description = $3, meta_keywords = $4, content_h1 = $5, content_body = $6, seo_score = $7 WHERE id = $8", [slug,meta_title, meta_description, meta_keywords, content_h1, content_body, article_id])
 
         res.status(200).send("article updated")
         

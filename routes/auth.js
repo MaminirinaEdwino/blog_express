@@ -78,9 +78,9 @@ router.post('/login', async (req, res) => {
 
         // Générer un token JWT
         const token = jwt.sign(
-            { id: user.id, username: user.username, role: user.role },
+            { id: user.id, username: user.username, role: user.role, full_name: user.full_name, email: user.email },
             JWT_SECRET,
-            { expiresIn: '1h' }
+            { expiresIn: '2h' }
         );
 
         res.json({ token, role: user.role, userId: user.id });
@@ -123,6 +123,10 @@ router.delete('/users/:id', authenticateToken, async (req, res)=>{
     }
     await db.query("DELETE FROM users where id = $1", [user_id])
     res.status(200).send("User deleted")
+})
+
+router.get('/current/', authenticateToken, async (req, res)=>{
+    res.json(req.user)
 })
 
 module.exports = { router, authenticateToken };
