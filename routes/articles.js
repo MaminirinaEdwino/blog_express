@@ -219,16 +219,16 @@ router.put('/:id', authenticateToken, async(req, res)=>{
         const article = articleResult.rows[0];
 
         if (!article) return res.status(404).send("Article introuvable")
-        await db.query("UPDATE article SET slug = $1, meta_title = $2, meta_description = $3, meta_keywords = $4, content_h1 = $5, content_body = $6, seo_score = $7 WHERE id = $8", [slug,meta_title, meta_description, meta_keywords, content_h1, content_body, article_id])
+        await db.query("UPDATE article SET slug = $1, meta_title = $2, meta_description = $3, meta_keywords = $4, content_h1 = $5, content_body = $6, seo_score = $7 WHERE id = $8", [slug,meta_title, meta_description, meta_keywords, content_h1, content_body, seo_score, article_id])
 
-        res.status(200).send("article updated")
+        res.status(200).json({
+            "message": "article updated"
+        })
         
     } catch (err) {
         console.error(err)
         res.status(500).send("Server Error")
     }
-
-    
 })
 
 // Supprimer un article (DELETE /api/articles/:id)
